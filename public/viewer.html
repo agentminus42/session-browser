@@ -157,7 +157,7 @@
     <div class="toolbar-center">
       <div class="session-name-group">
         <label>Session:</label>
-        <input type="text" id="session-name" placeholder="e.g. BULLMANIA" />
+        <input type="text" id="session-name" placeholder="e.g. TRADINGVIEW" />
       </div>
     </div>
     <div class="toolbar-right">
@@ -219,7 +219,7 @@
       if (name && name !== 'default') {
         target.innerHTML = `<div class="session-badge">🎯 ${name}</div>`;
       } else {
-        target.innerHTML = '<p style="color:#9e6a03;font-size:0.85rem">⚠️ Enter a session name above (e.g. BULLMANIA)</p>';
+        target.innerHTML = '<p style="color:#9e6a03;font-size:0.85rem">⚠️ Enter a session name above (e.g. TRADINGVIEW)</p>';
       }
     }
     document.getElementById('session-name').addEventListener('input', updateSplashName);
@@ -319,7 +319,7 @@
     window.saveSession = async function() {
       const name = getSessionName();
       if (!name || name === 'default') {
-        showToast('⚠️ Enter a session name first (e.g. BULLMANIA)', 'error');
+        showToast('⚠️ Enter a session name first (e.g. TRADINGVIEW)', 'error');
         document.getElementById('session-name').focus();
         return;
       }
