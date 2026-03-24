@@ -1,0 +1,15 @@
+{
+  "name": "session-browser",
+  "version": "1.0.0",
+  "description": "Remote browser session capture with VNC",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "playwright-core": "^1.49.0",
+    "ws": "^8.18.0"
+  }
+}

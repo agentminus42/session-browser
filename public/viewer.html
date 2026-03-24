@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Session Browser</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 1rem;
+      background: #161b22;
+      border-bottom: 1px solid #30363d;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .toolbar-left, .toolbar-center, .toolbar-right { display: flex; align-items: center; gap: 0.75rem; }
+    .logo { font-weight: 600; font-size: 1rem; }
+    .status {
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+    .status.connected { background: #238636; }
+    .status.disconnected { background: #da3633; }
+    .status.connecting { background: #9e6a03; }
+    button {
+      background: #21262d;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 0.4rem 0.8rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    button:hover { background: #30363d; }
+    button.primary { background: #238636; border-color: #238636; }
+    button.primary:hover { background: #2ea043; }
+    button.danger { background: #da3633; border-color: #da3633; }
+    button.danger:hover { background: #f85149; }
+    button.save { background: #8957e5; border-color: #8957e5; }
+    button.save:hover { background: #a371f7; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input, select {
+      background: #0d1117;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 0.4rem 0.6rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+    }
+    input:focus, select:focus { outline: none; border-color: #58a6ff; }
+    .session-name-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: #21262d;
+      padding: 0.3rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid #30363d;
+    }
+    .session-name-group label {
+      font-size: 0.75rem;
+      color: #8b949e;
+      white-space: nowrap;
+    }
+    .session-name-group input {
+      border: none;
+      background: transparent;
+      padding: 0.2rem;
+      width: 160px;
+      font-weight: 600;
+    }
+    #vnc-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #010409;
+    }
+    .splash {
+      text-align: center;
+      color: #8b949e;
+      max-width: 500px;
+      padding: 2rem;
+    }
+    .splash h2 { margin-bottom: 1rem; color: #e6edf3; }
+    .splash .steps { text-align: left; margin: 1.5rem 0; }
+    .splash .steps li { margin: 0.5rem 0; line-height: 1.5; }
+    .splash .session-badge {
+      display: inline-block;
+      background: #8957e5;
+      padding: 0.3rem 0.8rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 1.1rem;
+      margin: 0.5rem 0;
+    }
+    .saved-sessions {
+      margin-top: 1.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid #30363d;
+    }
+    .saved-sessions h3 { font-size: 0.9rem; margin-bottom: 0.5rem; color: #8b949e; }
+    .session-list { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+    .session-chip {
+      background: #21262d;
+      border: 1px solid #30363d;
+      padding: 0.3rem 0.7rem;
+      border-radius: 12px;
+      font-size: 0.75rem;
+    }
+    .session-chip .name { font-weight: 600; }
+    .session-chip .time { color: #8b949e; margin-left: 0.3rem; }
+    .session-chip .delete-btn {
+      background: none; border: none; color: #f85149; cursor: pointer;
+      font-size: 0.75rem; padding: 0 0.2rem; margin-left: 0.3rem; opacity: 0.6;
+    }
+    .session-chip .delete-btn:hover { opacity: 1; }
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      z-index: 100;
+      transition: opacity 0.3s;
+      max-width: 400px;
+      white-space: pre-line;
+    }
+    .toast.success { background: #238636; }
+    .toast.error { background: #da3633; }
+    .toast.hidden { opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-left">
+      <span class="logo">🖥️ Session Browser</span>
+      <span id="status" class="status disconnected">Disconnected</span>
+    </div>
+    <div class="toolbar-center">
+      <div class="session-name-group">
+        <label>Session:</label>
+        <input type="text" id="session-name" placeholder="e.g. BULLMANIA" />
+      </div>
+    </div>
+    <div class="toolbar-right">
+      <button id="btn-start" class="primary" onclick="startSession()">▶ Start Browser</button>
+      <button id="btn-save" class="save" onclick="saveSession()" disabled>💾 Save Session</button>
+      <button id="btn-download" onclick="downloadSession()">⬇ Download Session</button>
+      <button onclick="toggleFullscreen()">⛶</button>
+      <button id="btn-stop" class="danger" onclick="stopSession()" disabled>⏹ Stop</button>
+    </div>
+  </div>
+  <div id="vnc-container">
+    <div class="splash" id="splash">
+      <h2>🔑 Session Capture</h2>
+      <div id="session-target"></div>
+      <ol class="steps">
+        <li>Click <strong>▶ Start Browser</strong> to launch Chrome</li>
+        <li>Log into the target site with your account</li>
+        <li>Click <strong>💾 Save Session</strong> to capture cookies</li>
+      </ol>
+      <p style="font-size: 0.85rem">The session file will be saved as <code>session-<span id="splash-name">NAME</span>.json</code></p>
+      <div class="saved-sessions" id="saved-sessions">
+        <h3>📂 Saved Sessions</h3>
+        <div class="session-list" id="session-list">Loading...</div>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module">
+    import RFB from 'https://cdn.jsdelivr.net/npm/@novnc/novnc@1.4.0/core/rfb.js';
+
+    let rfb = null;
+
+    // Pre-fill session name from URL param or server config
+    const params = new URLSearchParams(location.search);
+    const presetName = params.get('session') || '';
+    if (presetName) {
+      document.getElementById('session-name').value = presetName;
+    } else {
+      // Fetch server config for default session name
+      fetch('/api/status').then(r => r.json()).then(s => {
+        const input = document.getElementById('session-name');
+        if (!input.value && s.sessionName && s.sessionName !== 'default') {
+          input.value = s.sessionName;
+          updateSplashName();
+        }
+      }).catch(() => {});
+    }
+
+    function getSessionName() {
+      return document.getElementById('session-name').value.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'default';
+    }
+
+    // Update splash with current session name
+    function updateSplashName() {
+      document.getElementById('splash-name').textContent = getSessionName();
+      const target = document.getElementById('session-target');
+      const name = getSessionName();
+      if (name && name !== 'default') {
+        target.innerHTML = `<div class="session-badge">🎯 ${name}</div>`;
+      } else {
+        target.innerHTML = '<p style="color:#9e6a03;font-size:0.85rem">⚠️ Enter a session name above (e.g. BULLMANIA)</p>';
+      }
+    }
+    document.getElementById('session-name').addEventListener('input', updateSplashName);
+    updateSplashName();
+
+    // Load saved sessions
+    async function loadSessions() {
+      try {
+        const res = await fetch('/api/sessions');
+        const data = await res.json();
+        const list = document.getElementById('session-list');
+        if (!data.sessions || data.sessions.length === 0) {
+          list.textContent = 'None yet';
+          return;
+        }
+        list.innerHTML = data.sessions.map(s =>
+          `<span class="session-chip"><span class="name">${s.name}</span><button class="delete-btn" onclick="deleteSession('${s.name}')" title="Delete session">✕</button></span>`
+        ).join('');
+      } catch { document.getElementById('session-list').textContent = 'Error loading'; }
+    }
+    loadSessions();
+
+    function setStatus(state, text) {
+      const el = document.getElementById('status');
+      el.className = 'status ' + state;
+      el.textContent = text || state.charAt(0).toUpperCase() + state.slice(1);
+    }
+
+    function showToast(msg, type = 'success', ms = 5000) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast ' + type;
+      setTimeout(() => t.classList.add('hidden'), ms);
+    }
+
+    function setButtons(running) {
+      document.getElementById('btn-start').disabled = running;
+      document.getElementById('btn-save').disabled = !running;
+      document.getElementById('btn-stop').disabled = !running;
+    }
+
+    function connectVNC() {
+      const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const url = `${wsProto}//${location.host}/ws`;
+
+      setStatus('connecting', 'Connecting...');
+      document.getElementById('splash').style.display = 'none';
+
+      rfb = new RFB(document.getElementById('vnc-container'), url, {
+        scaleViewport: true,
+        resizeSession: false,
+        qualityLevel: 6,
+        compressionLevel: 2
+      });
+
+      rfb.addEventListener('connect', () => {
+        setStatus('connected');
+        setButtons(true);
+      });
+
+      rfb.addEventListener('disconnect', () => {
+        setStatus('disconnected');
+      });
+    }
+
+    window.startSession = async function() {
+      try {
+        document.getElementById('btn-start').disabled = true;
+        setStatus('connecting', 'Starting...');
+        const res = await fetch('/api/start', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        setTimeout(connectVNC, 1500);
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+        setStatus('disconnected');
+        setButtons(false);
+      }
+    };
+
+    window.stopSession = async function() {
+      if (!confirm('Stop the browser session?')) return;
+      try {
+        await fetch('/api/stop', { method: 'POST' });
+        if (rfb) { rfb.disconnect(); rfb = null; }
+        setStatus('disconnected');
+        setButtons(false);
+        document.getElementById('splash').style.display = '';
+        const container = document.getElementById('vnc-container');
+        container.querySelectorAll('canvas, div[class*="noVNC"]').forEach(el => el.remove());
+        loadSessions(); // Refresh session list
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    };
+
+    window.saveSession = async function() {
+      const name = getSessionName();
+      if (!name || name === 'default') {
+        showToast('⚠️ Enter a session name first (e.g. BULLMANIA)', 'error');
+        document.getElementById('session-name').focus();
+        return;
+      }
+      try {
+        document.getElementById('btn-save').disabled = true;
+        document.getElementById('btn-save').textContent = '⏳ Saving...';
+        const res = await fetch('/api/save-session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const pathInfo = data.sessionFile ? `\nStored at: ${data.sessionFile}` : '';
+        showToast(`✅ Session "${data.sessionName}" saved! ${data.cookies} cookies, ${data.origins} origins${pathInfo}`);
+        loadSessions();
+      } catch (err) {
+        showToast(`❌ Save failed for "${name}": ${err.message}`, 'error', 10000);
+        console.error('Save session error:', err);
+      } finally {
+        document.getElementById('btn-save').disabled = false;
+        document.getElementById('btn-save').textContent = '💾 Save Session';
+      }
+    };
+
+    window.downloadSession = async function() {
+      const name = getSessionName();
+      if (!name || name === 'default') {
+        showToast('⚠️ Enter a session name first', 'error');
+        document.getElementById('session-name').focus();
+        return;
+      }
+      try {
+        const res = await fetch(`/api/session/${name}`);
+        if (!res.ok) {
+          const data = await res.json();
+          throw new Error(data.error || 'Session not found');
+        }
+        const data = await res.json();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `session-${name}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast(`⬇ Downloaded session-${name}.json`);
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    };
+
+    window.deleteSession = async function(name) {
+      if (!confirm(`Delete session "${name}"?`)) return;
+      try {
+        const res = await fetch(`/api/session/${name}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        showToast(`🗑️ Session "${name}" deleted`);
+        loadSessions();
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error');
+      }
+    };
+
+    window.toggleFullscreen = function() {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    };
+
+    // Check if session already running
+    fetch('/api/status').then(r => r.json()).then(s => {
+      if (s.running) connectVNC();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+services:
+  investorlab-browser:
+    build: .
+    image: investorlab-browser
+    ports:
+      - "8090:8080"
+    environment:
+      - API_TOKEN=${API_TOKEN:-}
+      - SESSION_FILE=/data/session.json
+    volumes:
+      - session-data:/data
+    restart: unless-stopped
+
+volumes:
+  session-data:
